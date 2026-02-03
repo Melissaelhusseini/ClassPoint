@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClassPoint - Student</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { color: #667eea; font-size: 32px; }
+        .class-code {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 20px;
+            color: white;
+        }
+        .class-code strong { font-size: 28px; letter-spacing: 3px; }
+        .status {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        .question-card { display: none; }
+        .question-text {
+            font-size: 22px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 25px;
+            background: #f0f4ff;
+            padding: 20px;
+            border-radius: 12px;
+        }
+        .choices { display: flex; flex-direction: column; gap: 15px; margin-top: 20px; }
+        .choice {
+            background: white;
+            border: 3px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 18px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            position: relative;
+        }
+
+        .choice:hover {
+            border-color: #667eea;
+            transform: translateX(8px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        .choice.selected {
+            background: #667eea;
+            border-color: #667eea;
+            color: white;
+            transform: translateX(8px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .choice.selected::after {
+            content: '✓';
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+        }
+
+        .choice-label {
+            background: #667eea;
+            color: white;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .choice.selected .choice-label {
+            background: white;
+            color: #667eea;
+        }
+
+        .submit-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 18px 30px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 25px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .submit-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .submit-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .success-message {
+            background: #4caf50;
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            display: none;
+        }
+
+        .submitted-state {
+            background: #f0f9ff;
+            border: 2px solid #4caf50;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+        }
+
+        .submitted-state h3 {
+            color: #4caf50;
+            margin-bottom: 15px;
+            font-size: 24px;
+        }
+
+        .submitted-state p {
+            color: #666;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+
+        .submitted-icon {
+            font-size: 60px;
+            margin-bottom: 15px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 ClassPoint</h1>
+            <p id="studentName"></p>
+        </div>
+
+        <div class="class-code">
+            <p style="opacity: 0.8; margin-bottom: 5px;">Class Code</p>
+            <strong id="classCode">{{ class_code }}</strong>
+        </div>
+
+        <div id="status" class="status">
+            <div class="spinner"></div>
+            <p style="font-size: 18px; margin: 15px 0;"><strong>Waiting for quiz...</strong></p>
+            <p style="color: #999;">Teacher will start a question soon</p>
+        </div>
+
+        <div id="questionCard" class="question-card">
+            <div class="question-text" id="questionText"></div>
+            <div class="choices" id="choices"></div>
+            <button class="submit-btn" id="submitBtn" onclick="submitAnswer()">✓ Submit Answer</button>
+        </div>
+
+        <div id="successMessage" class="success-message">
+            <h3>✅ Answer Submitted!</h3>
+            <p>Waiting for next question...</p>
+        </div>
+
+        <div id="submittedState" class="submitted-state">
+            <div class="submitted-icon">✅</div>
+            <h3>Response Submitted Successfully!</h3>
+            <p id="submittedQuestionText"></p>
+            <p style="color: #4caf50; font-weight: 600; margin-top: 20px;">
+                You have already answered this question
+            </p>
+            <p style="font-size: 14px; color: #999; margin-top: 15px;">
+                Waiting for teacher to start a new question...
+            </p>
+        </div>
+    </div>
+
+<script>
+    const classCode = '{{ class_code }}';
+    const studentId = localStorage.getItem('student_id');
+    const studentName = localStorage.getItem('student_name');
+    const studentRole = localStorage.getItem('student_role');
+
+    // ✅ VALIDATION: Check authentication
+    if (!studentId || !studentName || !studentRole) {
+        alert('⚠️ Please login first');
+        window.location.href = '/student/login';
+    }
+
+    // ✅ VALIDATION: Verify student role
+    if (studentRole !== 'student') {
+        alert('⚠️ Access denied: Students only');
+        localStorage.clear();
+        window.location.href = '/student/login';
+    }
+
+    // ✅ VALIDATION: Verify enrollment in this class
+    async function verifyEnrollment() {
+        try {
+            const response = await fetch(`/api/class/verify_enrollment/${classCode}/${studentId}`);
+            if (!response.ok) {
+                alert('⚠️ You are not enrolled in this class');
+                window.location.href = '/student/classes';
+            }
+        } catch (error) {
+            console.error('Enrollment verification error:', error);
+        }
+    }
+
+    // Check if logged in
+    if (!studentId || !studentName) {
+        alert('Please login first');
+        window.location.href = '/student/login';
+    }
+
+    document.getElementById('studentName').textContent = `Welcome, ${studentName}!`;
+
+    document.getElementById('studentName').textContent = `Welcome, ${studentName}!`;
+
+    let currentRun = null;
+    let selectedChoiceIds = [];
+    let hasSubmitted = false;
+    let allowMultiple = false;
+
+    // ✅ NEW: Track submitted run_ids in localStorage
+    const STORAGE_KEY = `submitted_runs_${studentId}`;
+
+    function getSubmittedRuns() {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        return stored ? JSON.parse(stored) : [];
+    }
+
+    function markRunAsSubmitted(runId, questionText) {
+        const submitted = getSubmittedRuns();
+        if (!submitted.find(s => s.run_id === runId)) {
+            submitted.push({
+                run_id: runId,
+                question_text: questionText,
+                submitted_at: new Date().toISOString()
+            });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(submitted));
+        }
+    }
+
+    function isRunSubmitted(runId) {
+        return getSubmittedRuns().some(s => s.run_id === runId);
+    }
+
+    console.log('🎓 Dashboard loaded:', { classCode, studentId, studentName });
+
+    // Poll every 2 seconds
+    const pollInterval = setInterval(fetchActiveRun, 2000);
+    fetchActiveRun();
+
+    async function fetchActiveRun() {
+        try {
+            const response = await fetch(`/api/quiz/active_run/${classCode}`);
+            const data = await response.json();
+
+            if (data.run) {
+                // New quiz detected
+                if (!currentRun || currentRun.run_id !== data.run.run_id) {
+                    console.log('🆕 New quiz!', data.run);
+                    currentRun = data.run;
+                    allowMultiple = data.run.allow_multiple || false;
+
+                    // ✅ Check if already submitted to this run
+                    if (isRunSubmitted(data.run.run_id)) {
+                        console.log('✅ Already submitted to this run');
+                        showSubmittedState(data.run.question_text);
+                    } else {
+                        hasSubmitted = false;
+                        displayQuestion(data.run);
+                    }
+                }
+            } else if (!data.run) {
+                // No active quiz
+                if (currentRun) {
+                    console.log('⏸️ Quiz ended');
+                    resetToWaiting();
+                }
+            }
+        } catch (error) {
+            console.error('❌ Poll error:', error);
+        }
+    }
+
+    function displayQuestion(run) {
+        document.getElementById('status').style.display = 'none';
+        document.getElementById('questionCard').style.display = 'block';
+        document.getElementById('successMessage').style.display = 'none';
+        document.getElementById('submittedState').style.display = 'none';
+
+        const instructionText = allowMultiple
+            ? 'Select one or more answers:'
+            : 'Select one answer:';
+
+        document.getElementById('questionText').innerHTML = `
+            ${run.question_text}
+            <div style="font-size: 14px; color: #999; margin-top: 10px;">${instructionText}</div>
+        `;
+
+        const choicesContainer = document.getElementById('choices');
+        choicesContainer.innerHTML = '';
+
+        run.choices.forEach(choice => {
+            const div = document.createElement('div');
+            div.className = 'choice';
+            div.onclick = () => selectChoice(choice.choice_id, div);
+            div.innerHTML = `
+                <div class="choice-label">${choice.label}</div>
+                <div style="flex: 1; text-align: left;">${choice.text}</div>
+            `;
+            choicesContainer.appendChild(div);
+        });
+
+        selectedChoiceIds = [];
+        document.getElementById('submitBtn').disabled = false;
+        document.getElementById('submitBtn').textContent = '✓ Submit Answer';
+    }
+
+    // ✅ NEW: Show permanent submitted state
+    function showSubmittedState(questionText) {
+        document.getElementById('status').style.display = 'none';
+        document.getElementById('questionCard').style.display = 'none';
+        document.getElementById('successMessage').style.display = 'none';
+        document.getElementById('submittedState').style.display = 'block';
+        document.getElementById('submittedQuestionText').textContent = `Question: "${questionText}"`;
+    }
+
+    function selectChoice(choiceId, element) {
+        if (allowMultiple) {
+            const index = selectedChoiceIds.indexOf(choiceId);
+
+            if (index > -1) {
+                selectedChoiceIds.splice(index, 1);
+                element.classList.remove('selected');
+            } else {
+                selectedChoiceIds.push(choiceId);
+                element.classList.add('selected');
+            }
+
+            console.log('✅ Selected:', selectedChoiceIds);
+        } else {
+            document.querySelectorAll('.choice').forEach(c => c.classList.remove('selected'));
+            element.classList.add('selected');
+            selectedChoiceIds = [choiceId];
+            console.log('✅ Selected:', choiceId);
+        }
+    }
+
+    async function submitAnswer() {
+        if (selectedChoiceIds.length === 0) {
+            alert('⚠️ Please select at least one answer!');
+            return;
+        }
+
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.disabled = true;
+        submitBtn.textContent = '⏳ Submitting...';
+
+        try {
+            const payload = {
+                run_id: currentRun.run_id,
+                student_id: parseInt(studentId)
+            };
+
+            if (allowMultiple) {
+                payload.choice_ids = selectedChoiceIds;
+            } else {
+                payload.choice_id = selectedChoiceIds[0];
+            }
+
+            console.log('📤 Submitting:', payload);
+
+            const response = await fetch('/api/quiz/submit_run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                console.log('✅ Submitted!');
+                hasSubmitted = true;
+
+                // ✅ Store submission in localStorage
+                markRunAsSubmitted(currentRun.run_id, currentRun.question_text);
+
+                document.getElementById('questionCard').style.display = 'none';
+                document.getElementById('successMessage').style.display = 'block';
+
+                // ✅ After 3 seconds, show permanent submitted state
+                setTimeout(() => {
+                    showSubmittedState(currentRun.question_text);
+                }, 3000);
+            } else {
+                // ✅ Better error handling
+                if (result.error === "Already submitted") {
+                    // ✅ Mark as submitted and show permanent state
+                    markRunAsSubmitted(currentRun.run_id, currentRun.question_text);
+                    showSubmittedState(currentRun.question_text);
+                } else if (result.error === "Quiz closed or not found") {
+                    alert('⏱️ This quiz has been closed by the teacher.\n\nYou can no longer submit answers.');
+                    resetToWaiting();
+                } else {
+                    alert(result.error || '❌ Failed to submit');
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '✓ Submit Answer';
+                }
+            }
+        } catch (error) {
+            console.error('❌ Submit error:', error);
+            alert('Network error! Please check your connection.');
+            submitBtn.disabled = false;
+            submitBtn.textContent = '✓ Submit Answer';
+        }
+    }
+
+    function resetToWaiting() {
+        document.getElementById('questionCard').style.display = 'none';
+        document.getElementById('successMessage').style.display = 'none';
+        document.getElementById('submittedState').style.display = 'none';
+        document.getElementById('status').style.display = 'block';
+        currentRun = null;
+        hasSubmitted = false;
+        selectedChoiceIds = [];
+        allowMultiple = false;
+    }
+
+    window.addEventListener('beforeunload', () => clearInterval(pollInterval));
+    verifyEnrollment();
+</script>
+</body>
+</html>

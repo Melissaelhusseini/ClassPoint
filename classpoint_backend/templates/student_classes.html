@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Available Classes</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            text-align: center;
+        }
+        .header h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        .classes-grid {
+            display: grid;
+            gap: 20px;
+        }
+        .class-card {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .class-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+        .class-code {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        .no-classes {
+            background: white;
+            padding: 50px;
+            border-radius: 20px;
+            text-align: center;
+            color: #999;
+        }
+        .logout-btn {
+            background: #f44336;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 15px;
+        }
+
+        /* Modal for entering class code */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            max-width: 400px;
+            width: 90%;
+        }
+        .modal-content h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+        .modal-content input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        .modal-buttons button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .confirm-btn {
+            background: #667eea;
+            color: white;
+        }
+        .cancel-btn {
+            background: #e0e0e0;
+            color: #333;
+        }
+        .error {
+            color: #f44336;
+            margin-top: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 Available Classes</h1>
+            <p>Welcome, <strong id="studentName"></strong>!</p>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="classes-grid" id="classesGrid">
+            <div class="no-classes">
+                <p>Loading classes...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for entering class code -->
+    <div class="modal" id="codeModal">
+        <div class="modal-content">
+            <h2>🎓 Join Class</h2>
+            <p style="color: #666; margin-bottom: 20px; line-height: 1.6;" id="selectedClassId"></p>
+            <input type="text" id="classCodeInput" placeholder="Enter 6-digit class code" maxlength="6">
+            <div class="error" id="modalError"></div>
+            <div class="modal-buttons">
+                <button class="cancel-btn" onclick="closeModal()">Cancel</button>
+                <button class="confirm-btn" onclick="verifyAndJoin()">Join Class</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ✅ VALIDATION: Check if student is logged in
+    const studentId = localStorage.getItem('student_id');
+    const studentName = localStorage.getItem('student_name');
+    const studentRole = localStorage.getItem('student_role');
+
+    // ✅ Redirect to login if not authenticated
+    if (!studentId || !studentName || !studentRole) {
+        alert('⚠️ Please login first');
+        window.location.href = '/student/login';
+    }
+
+    // ✅ Verify student role
+    if (studentRole !== 'student') {
+        alert('⚠️ Access denied: Students only');
+        localStorage.clear();
+        window.location.href = '/student/login';
+    }
+
+    document.getElementById('studentName').textContent = studentName;
+
+    let selectedClassCode = '';
+    let selectedTeacherName = '';
+
+    // ✅ Verify student exists in database
+    async function verifyStudentExists() {
+        try {
+            const response = await fetch(`/api/student/verify/${studentId}`);
+            if (!response.ok) {
+                alert('⚠️ Your account is no longer valid. Please login again.');
+                localStorage.clear();
+                window.location.href = '/student/login';
+            }
+        } catch (error) {
+            console.error('Verification error:', error);
+        }
+    }
+
+    // ✅ Load available classes with teacher names
+    async function loadClasses() {
+        try {
+            const response = await fetch('/api/student/available_classes');
+            const data = await response.json();
+
+            const grid = document.getElementById('classesGrid');
+
+            if (data.classes && data.classes.length > 0) {
+                grid.innerHTML = '';
+                data.classes.forEach(cls => {
+                    const card = document.createElement('div');
+                    card.className = 'class-card';
+                    card.onclick = () => selectClass(cls.class_code, cls.teacher_name);
+                    card.innerHTML = `
+                        <div style="font-size: 24px; margin-bottom: 10px;">👨‍🏫</div>
+                        <div style="font-size: 28px; font-weight: bold; color: #667eea; margin-bottom: 10px;">
+                            ${cls.teacher_name}
+                        </div>
+                        <p style="color: #999; font-size: 14px;">Click to join this class</p>
+                    `;
+                    grid.appendChild(card);
+                });
+            } else {
+                grid.innerHTML = '<div class="no-classes"><p>No active classes available</p></div>';
+            }
+        } catch (error) {
+            console.error('Error loading classes:', error);
+            const grid = document.getElementById('classesGrid');
+            grid.innerHTML = '<div class="no-classes"><p style="color: #f44336;">Error loading classes. Please refresh.</p></div>';
+        }
+    }
+
+    function selectClass(classCode, teacherName) {
+        selectedClassCode = classCode;
+        selectedTeacherName = teacherName;
+
+        // Update modal to show teacher name
+        document.getElementById('selectedClassId').innerHTML = `
+            <strong style="font-size: 20px; color: #667eea;">${teacherName}</strong><br>
+        `;
+
+        document.getElementById('classCodeInput').value = '';
+        document.getElementById('modalError').style.display = 'none';
+        document.getElementById('codeModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+        document.getElementById('codeModal').style.display = 'none';
+    }
+
+    async function verifyAndJoin() {
+        const enteredCode = document.getElementById('classCodeInput').value.trim().toUpperCase();
+        const errorDiv = document.getElementById('modalError');
+
+        if (!enteredCode) {
+            errorDiv.textContent = 'Please enter a class code';
+            errorDiv.style.display = 'block';
+            return;
+        }
+
+        if (enteredCode !== selectedClassCode) {
+            errorDiv.textContent = '❌ Incorrect class code';
+            errorDiv.style.display = 'block';
+            return;
+        }
+
+        // ✅ Join the class with validation
+        try {
+            const response = await fetch('/api/class/join', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    class_code: selectedClassCode,
+                    student_id: parseInt(studentId)
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+                // Store class code and redirect
+                localStorage.setItem('class_code', selectedClassCode);
+                window.location.href = `/student/dashboard/${selectedClassCode}`;
+            } else {
+                // ✅ Handle specific errors
+                if (response.status === 404) {
+                    if (data.error.includes('Student')) {
+                        errorDiv.textContent = '❌ Your student account is invalid. Please re-login.';
+                        setTimeout(() => {
+                            localStorage.clear();
+                            window.location.href = '/student/login';
+                        }, 2000);
+                    } else {
+                        errorDiv.textContent = '❌ Class not found or has been closed';
+                    }
+                } else {
+                    errorDiv.textContent = data.error || 'Failed to join class';
+                }
+                errorDiv.style.display = 'block';
+            }
+        } catch (error) {
+            errorDiv.textContent = 'Network error: ' + error.message;
+            errorDiv.style.display = 'block';
+        }
+    }
+
+    function logout() {
+        localStorage.clear();
+        window.location.href = '/student/login';
+    }
+
+    // ✅ Verify student on page load
+    verifyStudentExists();
+
+    // Load classes on page load
+    loadClasses();
+
+    // Refresh every 5 seconds
+    setInterval(loadClasses, 5000);
+    </script>
+</body>
+</html>
